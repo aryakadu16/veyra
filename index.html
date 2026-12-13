@@ -5469,15 +5469,21 @@
   </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
+<script src="./config.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <script>
+  if (!window.VEYRA_CONFIG) {
+    throw new Error("VEYRA config.js failed to load");
+  }
+
   const { createClient } = supabase;
 
-  const VEYRA_SUPABASE = createClient(
+  window.VEYRA_SUPABASE = createClient(
     window.VEYRA_CONFIG.SUPABASE_URL,
     window.VEYRA_CONFIG.SUPABASE_PUBLISHABLE_KEY
   );
-
-  window.VEYRA_SUPABASE = VEYRA_SUPABASE;
 
   console.log("VEYRA Supabase initialized");
 </script>
