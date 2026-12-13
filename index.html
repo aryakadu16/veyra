@@ -2081,7 +2081,7 @@
       <form id="login-form" novalidate>
         <div class="form-group">
           <label class="form-label" for="login-identifier">Email or phone</label>
-          <input class="form-control" id="login-identifier" name="identifier" type="text" autocomplete="username" placeholder="Enter your email or phone number" value="alex@mainstboutique.example" required />
+          <input class="form-control" id="login-identifier" name="identifier" type="text" autocomplete="username" placeholder="Enter your email or phone number" value="" required />
           <span class="form-error" id="err-login-identifier"></span>
         </div>
 
@@ -2091,7 +2091,7 @@
             <button type="button" style="background:none;border:none;color:var(--brand-teal);font-size:12.5px;font-weight:500;cursor:pointer;padding:0;" onclick="openForgotPasswordModal()">Forgot password?</button>
           </div>
           <div class="password-wrap">
-            <input class="form-control" id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" value="DemoWorkspace2026" required />
+            <input class="form-control" id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" value="" required />
             <button type="button" class="password-toggle" aria-label="Toggle password visibility" onclick="togglePasswordField('login-password')">
               <svg width="16" height="16"><use href="#ic-eye"/></svg>
             </button>
@@ -2107,6 +2107,7 @@
         </div>
 
         <button type="submit" class="btn btn-primary" style="width:100%;">Log In</button>
+        <button type="button" class="btn btn-secondary" style="width:100%; margin-top:9px;" onclick="enterDemoWorkspace()">Explore Demo Workspace</button>
       </form>
 
       <div class="auth-divider">or continue with</div>
@@ -2224,8 +2225,8 @@
             <input class="form-control" id="ob-fullname" type="text" required />
           </div>
           <div class="form-group">
-            <label class="form-label" for="ob-bizname">Business / Store Name (Optional)</label>
-            <input class="form-control" id="ob-bizname" type="text" placeholder="Optional — defaults to Main St. Boutique (Demo)" />
+            <label class="form-label" for="ob-bizname">Business / Store Name</label>
+            <input class="form-control" id="ob-bizname" type="text" placeholder="Enter your store or business name" />
           </div>
           <div class="form-group">
             <label class="form-label" for="ob-type">Business Type</label>
@@ -2645,6 +2646,7 @@
     function createInitialState() {
       return {
         topView: 'public',
+        isDemo: true,
         activeModule: 'dashboard',
         activeSettingsTab: 'business',
         sidebarCollapsed: false,
@@ -3052,96 +3054,113 @@
     /* ==========================================================================
        AUTHENTICATION & ONBOARDING HANDLERS
        ========================================================================== */
-<<<<<<< HEAD
     function togglePasswordField(inputId) {
       const inp = document.getElementById(inputId);
-      if (!inp) return;
-      inp.type = inp.type === 'password' ? 'text' : 'password';
+      if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
     }
 
-    function handleGoogleAuth(mode) {
-      showToast('Google OAuth requires Supabase Auth configuration', 'Entering prototype workspace preview with sample data.');
-      if (mode === 'signup') {
-        document.getElementById('ob-fullname').value = 'Alex Rivera';
-        switchTopView('onboarding');
-      } else {
-        switchTopView('app');
-      }
+    function getSupabaseClient() { return window.VEYRA_SUPABASE || null; }
+
+    async function handleGoogleAuth(mode) {
+      const client = getSupabaseClient();
+      if (!client) return showToast('Connection unavailable', 'Supabase config.js did not load. Demo mode is still available.');
+      try {
+        localStorage.setItem('veyra_auth_intent', mode === 'signup' ? 'signup' : 'login');
+        const { error } = await client.auth.signInWithOAuth({
+          provider: 'google',
+          options: { redirectTo: window.location.origin + window.location.pathname }
+        });
+        if (error) showToast('Google sign-in failed', error.message);
+      } catch (error) { showToast('Google sign-in failed', error.message || 'Please try again.'); }
     }
 
     function syncOnboardingLocale() {
       const sel = document.getElementById('ob-country');
+      if (!sel) return;
       const opt = sel.options[sel.selectedIndex];
       if (!opt) return;
-      document.getElementById('ob-currency').value = opt.dataset.curr || 'USD';
-      document.getElementById('ob-timezone').value = opt.dataset.tz || 'America/New_York';
+      const currency = document.getElementById('ob-currency');
+      const timezone = document.getElementById('ob-timezone');
+      if (currency) currency.value = opt.dataset.curr || 'USD';
+      if (timezone) timezone.value = opt.dataset.tz || 'America/New_York';
     }
 
-    function handleLogout() {
-      logAudit('Account', 'Signed out of frontend session');
+    function makeEmptyUserWorkspace(user, profile = {}) {
+      const fresh = createInitialState();
+      fresh.isDemo = false;
+      fresh.topView = 'app';
+      fresh.activeBusinessId = 'biz-' + user.id;
+      fresh.user = {
+        id: user.id,
+        fullName: profile.fullName || user.user_metadata?.full_name || user.email || 'VEYRA User',
+        email: user.email || '', role: 'Owner', twoFactorEnabled: false
+      };
+      fresh.businesses = profile.business ? [{
+        id: fresh.activeBusinessId,
+        name: profile.business.name,
+        type: profile.business.type,
+        country: profile.business.country,
+        currency: profile.business.currency,
+        timezone: profile.business.timezone,
+        address: profile.business.address || '',
+        skuPrefix: 'NEW', defaultThreshold: 10, taxLabel: 'Tax', taxRate: 0
+      }] : [];
+      fresh.warehouses = [];
+      ['products','orders','purchases','customers','suppliers','stockMovements','transfers','notifications','teamMembers','sessions','loginHistory','exportHistory','importHistory','trash','auditTrail'].forEach(k => fresh[k] = []);
+      fresh.onboardingChecklist = [
+        { id:'chk-1', label:'Configure business profile & currency', done:!!profile.business, target:'settings:business' },
+        { id:'chk-2', label:'Add your first products', done:false, target:'products' },
+        { id:'chk-3', label:'Set up inventory locations', done:false, target:'warehouses' },
+        { id:'chk-4', label:'Record your first order', done:false, target:'orders' }
+      ];
+      fresh.checklistDismissed = false;
+      fresh.monthlySeries = fresh.monthlySeries.map((m, i) => ({
+        ...m, orders:0, revenue:0, cogs:0, profit:0, growth:0,
+        dailyThis:Array(12).fill(0), dailyLast:Array(12).fill(0)
+      }));
+      fresh.isDemo = false;
+      return fresh;
+    }
+
+    function workspaceStorageKey(userId) { return 'veyra_workspace_' + userId; }
+
+    function loadAuthenticatedWorkspace(user) {
+      const saved = localStorage.getItem(workspaceStorageKey(user.id));
+      let profile = null;
+      if (saved) {
+        try { profile = JSON.parse(saved); } catch (_) { profile = null; }
+      }
+      state = makeEmptyUserWorkspace(user, profile || {});
+      if (profile && profile.business) {
+        state.businesses = [{ id: state.activeBusinessId, ...profile.business, skuPrefix:'NEW', defaultThreshold:10, taxLabel:'Tax', taxRate:0 }];
+        state.warehouses = profile.business.name ? [{ id:'wh-' + user.id, name:profile.business.name, code:'LOC-01', type:'Store', city:'', capacity:0 }] : [];
+        switchTopView('app');
+      } else {
+        const nameField = document.getElementById('ob-fullname');
+        if (nameField) nameField.value = user.user_metadata?.full_name || user.email?.split('@')[0] || '';
+        switchTopView('onboarding');
+      }
+    }
+
+    function enterDemoWorkspace() {
+      state = createInitialState();
+      state.isDemo = true;
+      state.topView = 'app';
+      logAudit('Authentication', 'Entered demo workspace');
+      showToast('Demo workspace opened', 'You are viewing sample data. Your real account stays separate.');
+      switchTopView('app');
+    }
+
+    async function handleLogout() {
+      const client = getSupabaseClient();
+      if (client && !state.isDemo) {
+        const { error } = await client.auth.signOut();
+        if (error) return showToast('Logout failed', error.message);
+      }
+      state = createInitialState();
       showToast('Signed out', 'Returned to VEYRA login screen.');
       switchTopView('login');
     }
-=======
-   
-function togglePasswordField(inputId) {
-  const inp = document.getElementById(inputId);
-  if (!inp) return;
-  inp.type = inp.type === 'password' ? 'text' : 'password';
-}
-
-async function handleGoogleAuth(mode) {
-  const client = window.VEYRA_SUPABASE;
-
-  if (!client) {
-    showToast('Supabase connection missing', 'Please check config.js');
-    return;
-  }
-
-  try {
-    const { error } = await client.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: window.location.origin + window.location.pathname
-      }
-    });
-
-    if (error) {
-      showToast('Google sign-in failed', error.message);
-    }
-  } catch (error) {
-    showToast('Google sign-in failed', error.message);
-  }
-}
-
-function syncOnboardingLocale() {
-  const sel = document.getElementById('ob-country');
-  if (!sel) return;
-
-  const opt = sel.options[sel.selectedIndex];
-  if (!opt) return;
-
-  document.getElementById('ob-currency').value = opt.dataset.curr || 'USD';
-  document.getElementById('ob-timezone').value = opt.dataset.tz || 'America/New_York';
-}
-
-async function handleLogout() {
-  const client = window.VEYRA_SUPABASE;
-
-  if (client) {
-    const { error } = await client.auth.signOut();
-
-    if (error) {
-      showToast('Logout failed', error.message);
-      return;
-    }
-  }
-
-  logAudit('Account', 'Signed out');
-  showToast('Signed out', 'Returned to VEYRA login screen.');
-  switchTopView('login');
-}
->>>>>>> 44282700fea81497d5a301bc462ead642cd9b0d1
 
     /* ==========================================================================
        SIDEBAR, HEADER, GLOBAL SEARCH & DROPDOWNS
@@ -3498,8 +3517,8 @@ async function handleLogout() {
        -------------------------------------------------------------------------- */
     function renderDashboardView() {
       const completedOrders = state.orders.filter(o => o.paymentStatus === 'Paid');
-      const totalRevenue = completedOrders.reduce((s, o) => s + orderTotal(o), 0) + 24143.50;
-      const netProfit = completedOrders.reduce((s, o) => s + orderProfit(o), 0) + 9875.50;
+      const totalRevenue = completedOrders.reduce((s, o) => s + orderTotal(o), 0);
+      const netProfit = completedOrders.reduce((s, o) => s + orderProfit(o), 0);
       const pendingCount = state.orders.filter(o => o.fulfilmentStatus === 'Unfulfilled').length;
       const lowStockProducts = state.products.filter(p => productTotalStock(p) <= p.threshold);
       const inventoryVal = state.products.reduce((s, p) => s + productTotalStock(p) * p.costPrice, 0);
@@ -3530,7 +3549,7 @@ async function handleLogout() {
       return `
         <div class="page-header-row">
           <div>
-            <h1 class="page-title">Dashboard <span class="editorial-accent">Overview</span> <span class="badge badge-mint">Sample Demo Data</span></h1>
+            <h1 class="page-title">Dashboard <span class="editorial-accent">Overview</span> ${state.isDemo ? '<span class="badge badge-mint">Sample Demo Data</span>' : ''}</h1>
             <p style="margin:4px 0 0; font-size:13px; color:var(--text-muted);">${escapeHtml(activeBusiness().name)} &middot; Currency: ${escapeHtml(activeBusiness().currency)} &middot; TZ: ${escapeHtml(activeBusiness().timezone)}</p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -3550,17 +3569,17 @@ async function handleLogout() {
         <div class="kpi-grid-5">
           <div class="kpi-card">
             <div class="kpi-label">Total Sales Revenue</div>
-            <div class="kpi-value tabular">${fmtMoney(totalRevenue)}</div>
-            <div class="kpi-meta"><span class="kpi-up">&#8599; +14.2%</span> vs last month</div>
+            <div class="kpi-value tabular">${state.isDemo ? fmtMoney(totalRevenue) : (completedOrders.length ? fmtMoney(totalRevenue) : '—')}</div>
+            <div class="kpi-meta">${state.isDemo ? '<span class="kpi-up">&#8599; +14.2%</span> vs last month' : (completedOrders.length ? 'From recorded paid orders' : 'No sales recorded yet')}</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Net Profit</div>
-            <div class="kpi-value tabular">${fmtMoney(netProfit)}</div>
-            <div class="kpi-meta"><span class="kpi-up">&#8599; +8.6%</span> (41.2% margin)</div>
+            <div class="kpi-value tabular">${state.isDemo ? fmtMoney(netProfit) : (completedOrders.length ? fmtMoney(netProfit) : '—')}</div>
+            <div class="kpi-meta">${state.isDemo ? '<span class="kpi-up">&#8599; +8.6%</span> (41.2% margin)' : (completedOrders.length ? 'Calculated from recorded orders' : 'No profit recorded yet')}</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Total Orders</div>
-            <div class="kpi-value tabular">142</div>
+            <div class="kpi-value tabular">${state.isDemo ? 142 : (state.orders.length || '—')}</div>
             <div class="kpi-meta">${pendingCount} pending fulfilment</div>
           </div>
           <div class="kpi-card">
@@ -5414,76 +5433,89 @@ async function handleLogout() {
         });
       }
 
-      // Login validation
+      // Real Supabase email/password login
       const loginForm = document.getElementById('login-form');
-      if (loginForm) {
-        loginForm.addEventListener('submit', (e) => {
-          e.preventDefault();
-          const idVal = document.getElementById('login-identifier').value.trim();
-          const pwVal = document.getElementById('login-password').value;
-          document.getElementById('err-login-identifier').textContent = idVal ? '' : 'Email or phone is required.';
-          document.getElementById('err-login-password').textContent = pwVal.length >= 6 ? '' : 'Password must be at least 6 characters.';
-          if (!idVal || pwVal.length < 6) return;
+      if (loginForm) loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('login-identifier').value.trim();
+        const password = document.getElementById('login-password').value;
+        document.getElementById('err-login-identifier').textContent = email.includes('@') ? '' : 'Enter a valid email address.';
+        document.getElementById('err-login-password').textContent = password.length >= 6 ? '' : 'Password must be at least 6 characters.';
+        if (!email.includes('@') || password.length < 6) return;
+        const client = getSupabaseClient();
+        if (!client) return showToast('Supabase unavailable', 'Check that config.js is loading correctly.');
+        const submit = loginForm.querySelector('button[type="submit"]');
+        if (submit) { submit.disabled = true; submit.textContent = 'Signing in…'; }
+        try {
+          const { data, error } = await client.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          if (data.user) loadAuthenticatedWorkspace(data.user);
+        } catch (error) { showToast('Login failed', error.message || 'Please check your details.'); }
+        finally { if (submit) { submit.disabled = false; submit.textContent = 'Log In'; } }
+      });
 
-          if (idVal.includes('@')) state.user.email = idVal;
-          logAudit('Authentication', 'Signed into prototype workspace');
-          showToast('Signed in (Prototype Mode)', 'Loaded sample boutique workspace.');
-          switchTopView('app');
-        });
-      }
-
-      // Signup validation -> Guided Onboarding
+      // Real Supabase signup. First-time users always enter business onboarding.
       const signupForm = document.getElementById('signup-form');
-      if (signupForm) {
-        signupForm.addEventListener('submit', (e) => {
-          e.preventDefault();
-          const fullName = document.getElementById('signup-name').value.trim();
-          const idVal = document.getElementById('signup-identifier').value.trim();
-          const pw = document.getElementById('signup-password').value;
-          const confirm = document.getElementById('signup-confirm').value;
-          const terms = document.getElementById('signup-terms').checked;
-
-          document.getElementById('err-signup-name').textContent = fullName ? '' : 'Full name is required.';
-          document.getElementById('err-signup-identifier').textContent = idVal ? '' : 'Email or phone is required.';
-          document.getElementById('err-signup-password').textContent = pw.length >= 8 ? '' : 'Password must be at least 8 characters.';
-          document.getElementById('err-signup-confirm').textContent = pw === confirm ? '' : 'Passwords do not match.';
-          document.getElementById('err-signup-terms').textContent = terms ? '' : 'Please accept the Terms & Privacy Policy.';
-
-          if (!fullName || !idVal || pw.length < 8 || pw !== confirm || !terms) return;
-
-          state.user.fullName = fullName;
-          if (idVal.includes('@')) state.user.email = idVal;
-          document.getElementById('ob-fullname').value = fullName;
-          showToast('Account created (Prototype)', 'Complete your business setup next.');
-          switchTopView('onboarding');
-        });
-      }
-
-      // Guided Onboarding submission -> Dashboard (Prototype demo behaviour until Supabase is connected)
-      const obForm = document.getElementById('onboarding-form');
-      if (obForm) {
-        obForm.addEventListener('submit', (e) => {
-          e.preventDefault();
-          const fullName = document.getElementById('ob-fullname').value.trim();
-          const bizNameInput = document.getElementById('ob-bizname').value.trim();
-          if (!fullName) {
-            showToast('Full name required', 'Please enter your full name to continue.');
-            return;
+      if (signupForm) signupForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fullName = document.getElementById('signup-name').value.trim();
+        const email = document.getElementById('signup-identifier').value.trim();
+        const password = document.getElementById('signup-password').value;
+        const confirm = document.getElementById('signup-confirm').value;
+        const terms = document.getElementById('signup-terms').checked;
+        document.getElementById('err-signup-name').textContent = fullName ? '' : 'Full name is required.';
+        document.getElementById('err-signup-identifier').textContent = email.includes('@') ? '' : 'Enter a valid email address.';
+        document.getElementById('err-signup-password').textContent = password.length >= 8 ? '' : 'Password must be at least 8 characters.';
+        document.getElementById('err-signup-confirm').textContent = password === confirm ? '' : 'Passwords do not match.';
+        document.getElementById('err-signup-terms').textContent = terms ? '' : 'Please accept the Terms & Privacy Policy.';
+        if (!fullName || !email.includes('@') || password.length < 8 || password !== confirm || !terms) return;
+        const client = getSupabaseClient();
+        if (!client) return showToast('Supabase unavailable', 'Check that config.js is loading correctly.');
+        const submit = signupForm.querySelector('button[type="submit"]');
+        if (submit) { submit.disabled = true; submit.textContent = 'Creating account…'; }
+        try {
+          const { data, error } = await client.auth.signUp({
+            email, password, options: { data: { full_name: fullName }, emailRedirectTo: window.location.origin + window.location.pathname }
+          });
+          if (error) throw error;
+          if (data.session && data.user) {
+            loadAuthenticatedWorkspace(data.user);
+            showToast('Account created', 'Now configure your business workspace.');
+          } else {
+            showToast('Check your email', 'Confirm your email address, then log in to configure your business.');
+            switchTopView('login');
           }
-          const bizName = bizNameInput || 'Main St. Boutique (Demo)';
-          state.user.fullName = fullName;
-          const biz = activeBusiness();
-          biz.name = bizName;
-          biz.type = document.getElementById('ob-type').value;
-          biz.country = document.getElementById('ob-country').value;
-          biz.currency = document.getElementById('ob-currency').value;
-          biz.timezone = document.getElementById('ob-timezone').value;
-          biz.address = document.getElementById('ob-address').value.trim();
-          logAudit('Onboarding', `Configured prototype workspace "${bizName}" (${biz.country}, ${biz.currency})`);
-          showToast('Demo workspace configured', `Loaded sample data for ${bizName}. Connect Supabase Auth & DB for live persistence.`);
-          switchTopView('app');
-        });
-      }
+        } catch (error) { showToast('Signup failed', error.message || 'Please try again.'); }
+        finally { if (submit) { submit.disabled = false; submit.textContent = 'Create Account'; } }
+      });
+
+      // Onboarding saves a user-specific profile locally until the database schema is connected.
+      const obForm = document.getElementById('onboarding-form');
+      if (obForm) obForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const client = getSupabaseClient();
+        const user = state.user && state.user.id ? state.user : null;
+        if (!user || !user.id || user.id === 'usr-01') return showToast('Sign in required', 'Please create an account or sign in before configuring a workspace.');
+        const fullName = document.getElementById('ob-fullname').value.trim();
+        const bizName = document.getElementById('ob-bizname').value.trim();
+        if (!fullName || !bizName) return showToast('Business details required', 'Enter your name and business/store name to continue.');
+        const business = {
+          name: bizName,
+          type: document.getElementById('ob-type').value,
+          country: document.getElementById('ob-country').value,
+          currency: document.getElementById('ob-currency').value,
+          timezone: document.getElementById('ob-timezone').value,
+          address: document.getElementById('ob-address').value.trim()
+        };
+        const profile = { fullName, business, completedAt: new Date().toISOString() };
+        localStorage.setItem(workspaceStorageKey(user.id), JSON.stringify(profile));
+        state = makeEmptyUserWorkspace(user, profile);
+        state.user.fullName = fullName;
+        state.businesses = [{ id:state.activeBusinessId, ...business, skuPrefix:'NEW', defaultThreshold:10, taxLabel:'Tax', taxRate:0 }];
+        state.warehouses = [{ id:'wh-' + user.id, name:bizName, code:'LOC-01', type:'Store', city:'', capacity:0 }];
+        showToast('Workspace configured', 'Your new workspace starts empty. Add your products to get started.');
+        switchTopView('app');
+      });
 
       // Global search listeners
       const searchInput = document.getElementById('global-search-input');
@@ -5528,43 +5560,33 @@ async function handleLogout() {
       syncResponsiveControls();
     });
   </script>
-<<<<<<< HEAD
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js"></script>
+  <script>
+    (function () {
+      if (!window.supabase || !window.VEYRA_CONFIG || !window.VEYRA_CONFIG.SUPABASE_URL || !window.VEYRA_CONFIG.SUPABASE_PUBLISHABLE_KEY) {
+        console.warn('VEYRA Supabase config is unavailable. Authenticated features are disabled; demo remains available.');
+        return;
+      }
+      window.VEYRA_SUPABASE = window.supabase.createClient(
+        window.VEYRA_CONFIG.SUPABASE_URL,
+        window.VEYRA_CONFIG.SUPABASE_PUBLISHABLE_KEY
+      );
+      window.VEYRA_SUPABASE.auth.getSession().then(({ data, error }) => {
+        if (error) { console.error('Session restore failed:', error.message); return; }
+        if (data.session && data.session.user) loadAuthenticatedWorkspace(data.session.user);
+      });
+      window.VEYRA_SUPABASE.auth.onAuthStateChange((event, session) => {
+        if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session && session.user) {
+          loadAuthenticatedWorkspace(session.user);
+        }
+        if (event === 'SIGNED_OUT') {
+          state = createInitialState();
+          switchTopView('login');
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
-=======
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-<script src="./config.js"></script>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-<script>
-  if (!window.VEYRA_CONFIG) {
-    throw new Error("VEYRA config.js failed to load");
-  }
-
-  const { createClient } = supabase;
-
-  window.VEYRA_SUPABASE = createClient(
-    window.VEYRA_CONFIG.SUPABASE_URL,
-    window.VEYRA_CONFIG.SUPABASE_PUBLISHABLE_KEY
-  );
-
-  console.log("VEYRA Supabase initialized");
-  window.VEYRA_SUPABASE.auth.onAuthStateChange(async (event, session) => {
-  if (event === 'SIGNED_IN' && session) {
-    console.log('VEYRA user signed in:', session.user.email);
-
-    state.user = {
-      id: session.user.id,
-      email: session.user.email,
-      fullName: session.user.user_metadata?.full_name || session.user.email
-    };
-
-    switchTopView('app');
-  }
-});
-</script>
-</body>
-</html>
->>>>>>> 44282700fea81497d5a301bc462ead642cd9b0d1
