@@ -3052,6 +3052,7 @@
     /* ==========================================================================
        AUTHENTICATION & ONBOARDING HANDLERS
        ========================================================================== */
+<<<<<<< HEAD
     function togglePasswordField(inputId) {
       const inp = document.getElementById(inputId);
       if (!inp) return;
@@ -3081,6 +3082,66 @@
       showToast('Signed out', 'Returned to VEYRA login screen.');
       switchTopView('login');
     }
+=======
+   
+function togglePasswordField(inputId) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+async function handleGoogleAuth(mode) {
+  const client = window.VEYRA_SUPABASE;
+
+  if (!client) {
+    showToast('Supabase connection missing', 'Please check config.js');
+    return;
+  }
+
+  try {
+    const { error } = await client.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin + window.location.pathname
+      }
+    });
+
+    if (error) {
+      showToast('Google sign-in failed', error.message);
+    }
+  } catch (error) {
+    showToast('Google sign-in failed', error.message);
+  }
+}
+
+function syncOnboardingLocale() {
+  const sel = document.getElementById('ob-country');
+  if (!sel) return;
+
+  const opt = sel.options[sel.selectedIndex];
+  if (!opt) return;
+
+  document.getElementById('ob-currency').value = opt.dataset.curr || 'USD';
+  document.getElementById('ob-timezone').value = opt.dataset.tz || 'America/New_York';
+}
+
+async function handleLogout() {
+  const client = window.VEYRA_SUPABASE;
+
+  if (client) {
+    const { error } = await client.auth.signOut();
+
+    if (error) {
+      showToast('Logout failed', error.message);
+      return;
+    }
+  }
+
+  logAudit('Account', 'Signed out');
+  showToast('Signed out', 'Returned to VEYRA login screen.');
+  switchTopView('login');
+}
+>>>>>>> 44282700fea81497d5a301bc462ead642cd9b0d1
 
     /* ==========================================================================
        SIDEBAR, HEADER, GLOBAL SEARCH & DROPDOWNS
@@ -5467,5 +5528,43 @@
       syncResponsiveControls();
     });
   </script>
+<<<<<<< HEAD
 </body>
 </html>
+=======
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script src="./config.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+  if (!window.VEYRA_CONFIG) {
+    throw new Error("VEYRA config.js failed to load");
+  }
+
+  const { createClient } = supabase;
+
+  window.VEYRA_SUPABASE = createClient(
+    window.VEYRA_CONFIG.SUPABASE_URL,
+    window.VEYRA_CONFIG.SUPABASE_PUBLISHABLE_KEY
+  );
+
+  console.log("VEYRA Supabase initialized");
+  window.VEYRA_SUPABASE.auth.onAuthStateChange(async (event, session) => {
+  if (event === 'SIGNED_IN' && session) {
+    console.log('VEYRA user signed in:', session.user.email);
+
+    state.user = {
+      id: session.user.id,
+      email: session.user.email,
+      fullName: session.user.user_metadata?.full_name || session.user.email
+    };
+
+    switchTopView('app');
+  }
+});
+</script>
+</body>
+</html>
+>>>>>>> 44282700fea81497d5a301bc462ead642cd9b0d1
