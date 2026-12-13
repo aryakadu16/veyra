@@ -3052,13 +3052,13 @@
     /* ==========================================================================
        AUTHENTICATION & ONBOARDING HANDLERS
        ========================================================================== */
-    function togglePasswordField(inputId) {
-      const inp = document.getElementById(inputId);
-      if (!inp) return;
-      inp.type = inp.type === 'password' ? 'text' : 'password';
-    }
+   
+function togglePasswordField(inputId) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
 
-     
 async function handleGoogleAuth(mode) {
   const client = window.VEYRA_SUPABASE;
 
@@ -3067,33 +3067,49 @@ async function handleGoogleAuth(mode) {
     return;
   }
 
-  const { error } = await client.auth.signInWithOAuth({
-    provider: 'google',
-    options: {
-      redirectTo: window.location.origin + window.location.pathname
-    }
-  });
+  try {
+    const { error } = await client.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin + window.location.pathname
+      }
+    });
 
-  if (error) {
+    if (error) {
+      showToast('Google sign-in failed', error.message);
+    }
+  } catch (error) {
     showToast('Google sign-in failed', error.message);
   }
 }
 
-    }
+function syncOnboardingLocale() {
+  const sel = document.getElementById('ob-country');
+  if (!sel) return;
 
-    function syncOnboardingLocale() {
-      const sel = document.getElementById('ob-country');
-      const opt = sel.options[sel.selectedIndex];
-      if (!opt) return;
-      document.getElementById('ob-currency').value = opt.dataset.curr || 'USD';
-      document.getElementById('ob-timezone').value = opt.dataset.tz || 'America/New_York';
-    }
+  const opt = sel.options[sel.selectedIndex];
+  if (!opt) return;
 
-    function handleLogout() {
-      logAudit('Account', 'Signed out of frontend session');
-      showToast('Signed out', 'Returned to VEYRA login screen.');
-      switchTopView('login');
+  document.getElementById('ob-currency').value = opt.dataset.curr || 'USD';
+  document.getElementById('ob-timezone').value = opt.dataset.tz || 'America/New_York';
+}
+
+async function handleLogout() {
+  const client = window.VEYRA_SUPABASE;
+
+  if (client) {
+    const { error } = await client.auth.signOut();
+
+    if (error) {
+      showToast('Logout failed', error.message);
+      return;
     }
+  }
+
+  logAudit('Account', 'Signed out');
+  showToast('Signed out', 'Returned to VEYRA login screen.');
+  switchTopView('login');
+}
 
     /* ==========================================================================
        SIDEBAR, HEADER, GLOBAL SEARCH & DROPDOWNS
