@@ -5515,6 +5515,19 @@ async function handleLogout() {
   );
 
   console.log("VEYRA Supabase initialized");
+  window.VEYRA_SUPABASE.auth.onAuthStateChange(async (event, session) => {
+  if (event === 'SIGNED_IN' && session) {
+    console.log('VEYRA user signed in:', session.user.email);
+
+    state.user = {
+      id: session.user.id,
+      email: session.user.email,
+      fullName: session.user.user_metadata?.full_name || session.user.email
+    };
+
+    switchTopView('app');
+  }
+});
 </script>
 </body>
 </html>
