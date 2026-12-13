@@ -3058,14 +3058,27 @@
       inp.type = inp.type === 'password' ? 'text' : 'password';
     }
 
-    function handleGoogleAuth(mode) {
-      showToast('Google OAuth requires Supabase Auth configuration', 'Entering prototype workspace preview with sample data.');
-      if (mode === 'signup') {
-        document.getElementById('ob-fullname').value = 'Alex Rivera';
-        switchTopView('onboarding');
-      } else {
-        switchTopView('app');
-      }
+     
+async function handleGoogleAuth(mode) {
+  const client = window.VEYRA_SUPABASE;
+
+  if (!client) {
+    showToast('Supabase connection missing', 'Please check config.js');
+    return;
+  }
+
+  const { error } = await client.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: window.location.origin + window.location.pathname
+    }
+  });
+
+  if (error) {
+    showToast('Google sign-in failed', error.message);
+  }
+}
+
     }
 
     function syncOnboardingLocale() {
