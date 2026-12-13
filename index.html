@@ -1613,9 +1613,81 @@
         min-height: 40px;
       }
     }
+
+    #veyra-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-canvas);
+color: var(--text-primary);
+  transition: opacity 0.5s ease, visibility 0.5s ease;
+}
+
+#veyra-loader.hide {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.loader-content {
+  width: min(300px, 80%);
+  text-align: center;
+}
+
+.loader-content h1 {
+  font-size: 34px;
+  letter-spacing: 6px;
+  margin-bottom: 8px;
+}
+
+.loader-content p {
+  font-size: 10px;
+  letter-spacing: 2px;
+  margin-bottom: 28px;
+}
+
+.loader-track {
+  width: 100%;
+  height: 3px;
+  background: rgba(128,128,128,0.25);
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.loader-progress {
+  width: 40%;
+  height: 100%;
+  background: #20d5c0;
+  animation: loader-move 1.2s ease-in-out infinite;
+}
+
+@keyframes loader-move {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(260%); }
+}
+
+.loader-content span {
+  display: block;
+  margin-top: 15px;
+  font-size: 11px;
+  opacity: 0.65;
+}
   </style>
 </head>
 <body>
+  <div id="veyra-loader">
+  <div class="loader-content">
+    <h1>VEYRA</h1>
+    <p>FROM INVENTORY TO INSIGHT</p>
+    <div class="loader-track">
+      <div class="loader-progress"></div>
+    </div>
+    <span>Preparing your workspace...</span>
+  </div>
+</div>
   <!-- SVG ICON SPRITE (Coherent stroke icon system) -->
   <svg aria-hidden="true" class="hidden">
     <defs>
@@ -5588,5 +5660,21 @@
       });
     })();
   </script>
+  <script>
+window.addEventListener('load', () => {
+  const loader = document.getElementById('veyra-loader');
+
+  if (!loader) return;
+
+  setTimeout(() => {
+    loader.classList.add('hide');
+
+    setTimeout(() => {
+      loader.remove();
+    }, 500);
+
+  }, 3000);
+});
+</script>
 </body>
 </html>
